@@ -12,7 +12,7 @@
 #pragma once
 
 #include "RGBController.h"
-#include "CKBKeyboardController.h"
+//#include "CKBKeyboardController.h"
 
 class RGBController_CKB : public RGBController
 {
