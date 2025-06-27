@@ -34,31 +34,68 @@ RGBController_Yeelight::RGBController_Yeelight(YeelightController* controller_pt
     serial      = controller->GetUniqueID();
     location    = controller->GetLocation();
 
-    /*---------------------------------------------------------*\
-    | If using music mode, use mode name "Direct" as the music  |
-    | mode interface can handle high speed updates from effects |
-    | engine software.  If not using music mode, name the mode  |
-    | "Static" to prevent effect engine use, as the standard    |
-    | interface is limited to a very low update rate            |
-    \*---------------------------------------------------------*/
-    if(controller->GetMusicMode())
-    {
-        mode Direct;
-        Direct.name       = "Direct";
-        Direct.value      = 0;
-        Direct.flags      = MODE_FLAG_HAS_PER_LED_COLOR;
-        Direct.color_mode = MODE_COLORS_PER_LED;
-        modes.push_back(Direct);
-    }
-    else
-    {
-        mode Static;
-        Static.name       = "Static";
-        Static.value      = 0;
-        Static.flags      = MODE_FLAG_HAS_PER_LED_COLOR;
-        Static.color_mode = MODE_COLORS_PER_LED;
-        modes.push_back(Static);
-    }
+    mode Direct;
+    Direct.name       = "Direct";
+    Direct.value      = YEELIGHT_MODE_DIRECT;
+    Direct.flags      = MODE_FLAG_HAS_PER_LED_COLOR;
+    Direct.color_mode     = MODE_COLORS_PER_LED;
+    modes.push_back(Direct);
+
+    mode White2000K;
+    White2000K.name       = "White (2000K)";
+    White2000K.value      = YEELIGHT_MODE_WHITE2000K;
+    White2000K.flags      = MODE_FLAG_HAS_PER_LED_COLOR | MODE_FLAG_HAS_BRIGHTNESS;
+    White2000K.color_mode = MODE_COLORS_PER_LED;
+    White2000K.brightness     = YEELIGHT_BRIGHTNESS_MAX;
+    White2000K.brightness_min = YEELIGHT_BRIGHTNESS_MIN;
+    White2000K.brightness_max = YEELIGHT_BRIGHTNESS_MAX;
+    modes.push_back(White2000K);
+
+    mode White3000K;
+    White3000K.name       = "White (3000K)";
+    White3000K.value      = YEELIGHT_MODE_WHITE3000K;
+    White3000K.flags      = MODE_FLAG_HAS_PER_LED_COLOR | MODE_FLAG_HAS_BRIGHTNESS;
+    White3000K.color_mode = MODE_COLORS_PER_LED;
+    White3000K.brightness     = YEELIGHT_BRIGHTNESS_MAX;
+    White3000K.brightness_min = YEELIGHT_BRIGHTNESS_MIN;
+    White3000K.brightness_max = YEELIGHT_BRIGHTNESS_MAX;
+    modes.push_back(White3000K);
+
+    mode White4000K;
+    White4000K.name       = "White (4000K)";
+    White4000K.value      = YEELIGHT_MODE_WHITE4000K;
+    White4000K.flags      = MODE_FLAG_HAS_PER_LED_COLOR | MODE_FLAG_HAS_BRIGHTNESS;
+    White4000K.color_mode = MODE_COLORS_PER_LED;
+    White4000K.brightness     = YEELIGHT_BRIGHTNESS_MAX;
+    White4000K.brightness_min = YEELIGHT_BRIGHTNESS_MIN;
+    White4000K.brightness_max = YEELIGHT_BRIGHTNESS_MAX;
+    modes.push_back(White4000K);
+
+    mode White5000K;
+    White5000K.name       = "White (5000K)";
+    White5000K.value      = YEELIGHT_MODE_WHITE5000K;
+    White5000K.flags      = MODE_FLAG_HAS_PER_LED_COLOR | MODE_FLAG_HAS_BRIGHTNESS;
+    White5000K.color_mode = MODE_COLORS_PER_LED;
+    White5000K.brightness     = YEELIGHT_BRIGHTNESS_MAX;
+    White5000K.brightness_min = YEELIGHT_BRIGHTNESS_MIN;
+    White5000K.brightness_max = YEELIGHT_BRIGHTNESS_MAX;
+    modes.push_back(White5000K);
+
+    mode White6500K;
+    White6500K.name       = "White (6500K)";
+    White6500K.value      = YEELIGHT_MODE_WHITE6500K;
+    White6500K.flags      = MODE_FLAG_HAS_PER_LED_COLOR | MODE_FLAG_HAS_BRIGHTNESS;
+    White6500K.color_mode = MODE_COLORS_PER_LED;
+    White6500K.brightness     = YEELIGHT_BRIGHTNESS_MAX;
+    White6500K.brightness_min = YEELIGHT_BRIGHTNESS_MIN;
+    White6500K.brightness_max = YEELIGHT_BRIGHTNESS_MAX;
+    modes.push_back(White6500K);
+
+    color_temperature_map[1] = 2000;
+    color_temperature_map[2] = 3000;
+    color_temperature_map[3] = 4000;
+    color_temperature_map[4] = 5000;
+    color_temperature_map[5] = 6500;
 
     SetupZones();
 }
@@ -96,11 +133,14 @@ void RGBController_Yeelight::ResizeZone(int /*zone*/, int /*new_size*/)
 
 void RGBController_Yeelight::DeviceUpdateLEDs()
 {
-    unsigned char red = RGBGetRValue(colors[0]);
-    unsigned char grn = RGBGetGValue(colors[0]);
-    unsigned char blu = RGBGetBValue(colors[0]);
+    if (modes[active_mode].value == YEELIGHT_MODE_DIRECT)
+    {
+        unsigned char red = RGBGetRValue(colors[0]);
+        unsigned char grn = RGBGetGValue(colors[0]);
+        unsigned char blu = RGBGetBValue(colors[0]);
 
-    controller->SetColor(red, grn, blu);
+        controller->SetColor(red, grn, blu);
+    }
 }
 
 void RGBController_Yeelight::UpdateZoneLEDs(int /*zone*/)
@@ -115,5 +155,16 @@ void RGBController_Yeelight::UpdateSingleLED(int /*led*/)
 
 void RGBController_Yeelight::DeviceUpdateMode()
 {
+    if (modes[active_mode].value != YEELIGHT_MODE_DIRECT)
+    {
+        int temperature = 0;
 
+        auto it = color_temperature_map.find(modes[active_mode].value);
+        if (it != color_temperature_map.end())
+        {
+            temperature = it->second;
+        }
+
+        controller->SetColorTemperature(temperature, modes[active_mode].brightness);
+    }
 }

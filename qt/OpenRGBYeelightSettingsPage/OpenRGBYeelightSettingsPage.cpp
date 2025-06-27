@@ -21,7 +21,7 @@ OpenRGBYeelightSettingsPage::OpenRGBYeelightSettingsPage(QWidget *parent) :
     json                yeelight_settings;
 
     /*-------------------------------------------------*\
-    | Get Philips Wiz settings                          |
+    | Get Yeelight settings                             |
     \*-------------------------------------------------*/
     yeelight_settings = ResourceManager::get()->GetSettingsManager()->GetSettings("YeelightDevices");
 
@@ -112,4 +112,5 @@ void OpenRGBYeelightSettingsPage::on_SaveYeelightConfigurationButton_clicked()
 
     ResourceManager::get()->GetSettingsManager()->SetSettings("YeelightDevices", yeelight_settings);
     ResourceManager::get()->GetSettingsManager()->SaveSettings();
+
 }

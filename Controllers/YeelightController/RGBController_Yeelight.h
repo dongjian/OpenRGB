@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <unordered_map>
 #include "RGBController.h"
 #include "YeelightController.h"
 
@@ -19,6 +20,7 @@ class RGBController_Yeelight : public RGBController
 public:
     RGBController_Yeelight(YeelightController* controller_ptr);
     ~RGBController_Yeelight();
+    std::unordered_map<int, int> color_temperature_map;
 
     void        SetupZones();
     void        ResizeZone(int zone, int new_size);
