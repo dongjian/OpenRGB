@@ -15,6 +15,7 @@
 #include <vector>
 #include "RGBController.h"
 #include "CMARGBGen2A1Controller.h"
+#include "LogManager.h"
 
 class RGBController_CMARGBGen2A1Controller : public RGBController
 {

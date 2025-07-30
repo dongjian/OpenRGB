@@ -50,15 +50,15 @@ std::string CMARGBGen2A1controller::GetSerialString()
 
 void CMARGBGen2A1controller::SaveToFlash()
 {
-    unsigned char usb_buf[CM_ARGB_GEN2_A1_PACKET_LENGTH];
+    std::array<unsigned char, CM_ARGB_GEN2_A1_PACKET_LENGTH> usb_buf{};
 
-    memset(usb_buf, 0x00, CM_ARGB_GEN2_A1_PACKET_LENGTH);
+    usb_buf.fill(0x00);
 
     usb_buf[1] = CM_ARGB_GEN2_A1_COMMAND;
     usb_buf[2] = CM_ARGB_GEN2_A1_FLASH;
     usb_buf[3] = CM_ARGB_GEN2_A1_WRITE;
 
-    hid_write(dev, usb_buf, CM_ARGB_GEN2_A1_PACKET_LENGTH);
+    hid_write(dev, usb_buf.data(), CM_ARGB_GEN2_A1_PACKET_LENGTH);
 
     std::this_thread::sleep_for(std::chrono::milliseconds(CM_ARGB_GEN2_A1_SLEEP_LONG));
 }
@@ -67,24 +67,24 @@ void CMARGBGen2A1controller::SetupDirectMode()
 {
     ResetDevice();
 
-    unsigned char usb_buf[CM_ARGB_GEN2_A1_PACKET_LENGTH];
+    std::array<unsigned char, CM_ARGB_GEN2_A1_PACKET_LENGTH> usb_buf{};
 
     /*---------------------------------------------*\
-    | Swith to direct mode                          |
+    | Switch to direct mode                          |
     \*---------------------------------------------*/
     usb_buf[1]  = CM_ARGB_GEN2_A1_COMMAND;
     usb_buf[2]  = CM_ARGB_GEN2_A1_HW_MODE_SETUP;
     usb_buf[3]  = CM_ARGB_GEN2_A1_WRITE;
-    usb_buf[4]  = CM_ARGB_GEN2_A1_CHANNEL_ALL;    // CHANNEL
-    usb_buf[5]  = CM_ARGB_GEN2_A1_SUBCHANNEL_ALL; // SUBCHANNEL
+    usb_buf[4]  = CM_ARGB_GEN2_A1_CHANNEL_ALL;             // CHANNEL
+    usb_buf[5]  = CM_ARGB_GEN2_A1_SUBCHANNEL_ALL;          // SUBCHANNEL
     usb_buf[6]  = CM_ARGB_GEN2_A1_CUSTOM_MODE;
     usb_buf[7]  = CM_ARGB_GEN2_A1_SPEED_HALF;
     usb_buf[8]  = CM_ARGB_GEN2_A1_BRIGHTNESS_MAX;
-    usb_buf[9]  = 0xFF; // R
-    usb_buf[10] = 0xFF; // G
-    usb_buf[11] = 0xFF; // B
+    usb_buf[9]  = 0xFF;                                    // R
+    usb_buf[10] = 0xFF;                                    // G
+    usb_buf[11] = 0xFF;                                    // B
 
-    hid_write(dev, usb_buf, CM_ARGB_GEN2_A1_PACKET_LENGTH);
+    hid_write(dev, usb_buf.data(), CM_ARGB_GEN2_A1_PACKET_LENGTH);
 
     std::this_thread::sleep_for(std::chrono::milliseconds(CM_ARGB_GEN2_A1_SLEEP_SHORT));
 
@@ -133,7 +133,7 @@ void CMARGBGen2A1controller::SetupZoneSize(unsigned int zone_id, unsigned int si
     | 01 3c                                         |
     \*---------------------------------------------*/
 
-    const unsigned char gaps[10] =
+    const std::array<unsigned char, 10> gaps =
     {
         0x05, 0x06, 0x07, 0x08, 0x0A, 0x0C, 0x0F, 0x14, 0x1E, 0x3C
     };
@@ -150,9 +150,9 @@ void CMARGBGen2A1controller::SetupZoneSize(unsigned int zone_id, unsigned int si
         speed--;
     }
 
-    unsigned char usb_buf[CM_ARGB_GEN2_A1_PACKET_LENGTH];
+    std::array<unsigned char, CM_ARGB_GEN2_A1_PACKET_LENGTH> usb_buf{};
 
-    memset(usb_buf, 0x00, CM_ARGB_GEN2_A1_PACKET_LENGTH);
+    usb_buf.fill(0x00);
 
     usb_buf[1] = CM_ARGB_GEN2_A1_COMMAND;
     usb_buf[2] = CM_ARGB_GEN2_A1_SIZES;
@@ -162,7 +162,7 @@ void CMARGBGen2A1controller::SetupZoneSize(unsigned int zone_id, unsigned int si
     usb_buf[5] = speed;
     usb_buf[6] = size;
 
-    hid_write(dev, usb_buf, CM_ARGB_GEN2_A1_PACKET_LENGTH);
+    hid_write(dev, usb_buf.data(), CM_ARGB_GEN2_A1_PACKET_LENGTH);
 
     std::this_thread::sleep_for(std::chrono::milliseconds(CM_ARGB_GEN2_A1_SLEEP_LONG));
 
@@ -181,55 +181,92 @@ void CMARGBGen2A1controller::SendChannelColors(unsigned int zone_id, unsigned in
     /*---------------------------------------------*\
     | Create the color data array                   |
     \*---------------------------------------------*/
-    std::vector<unsigned char> color_data = CreateColorData(colors);
-
+    std::vector<unsigned char> color_data   = CreateColorData(colors);
     std::vector<unsigned char>::iterator it = color_data.begin();
 
-    unsigned char usb_buf[CM_ARGB_GEN2_A1_PACKET_LENGTH];
+    std::array<unsigned char, CM_ARGB_GEN2_A1_PACKET_LENGTH> usb_buf{};
 
-    unsigned int offset;
+    // Validate shift amounts for zone and subchannel IDs
+    if(zone_id >= sizeof(unsigned int) * 8 || subchannel_id >= sizeof(unsigned int) * 8)
+    {
+        LOG_ERROR("[Cooler Master ARGB Gen 2 A1] Invalid zone or subchannel ID");
+        return;
+    }
+
+    // Validate color data size
+    if(color_data.size() > (CM_ARGB_GEN2_A1_PACKETS_PER_CHANNEL * CM_ARGB_GEN2_A1_PACKET_LENGTH))
+    {
+        LOG_ERROR("[Cooler Master ARGB Gen 2 A1] Color data exceeds maximum packet capacity");
+        return;
+    }
 
     /*----------------------------------------------------*\
     | Break-up color data in packet/s                      |
-    | Intentionally clearing first packet only             |
-    | Leaving garbage on subsequent packets                |
-    | Original software appears to not clear them anyways. |
     \*----------------------------------------------------*/
-    memset(usb_buf, 0x00, CM_ARGB_GEN2_A1_PACKET_LENGTH);
-    for(unsigned int p = 0; p < CM_ARGB_GEN2_A1_PACKETS_PER_CHANNEL && it != color_data.end(); p++)
+    for(unsigned int pckt_idx = 0; pckt_idx < CM_ARGB_GEN2_A1_PACKETS_PER_CHANNEL && it != color_data.end(); pckt_idx++)
     {
-        offset = 1;
+        usb_buf.fill(0x00);
+        unsigned int offset = 1;
 
-        usb_buf[offset++] = p;
-        usb_buf[offset++] = CM_ARGB_GEN2_A1_SET_RGB_VALUES;
-        usb_buf[offset++] = CM_ARGB_GEN2_A1_WRITE;
-        usb_buf[offset++] = 1 << zone_id;
-        usb_buf[offset++] = 1 << subchannel_id;
-
-        while(it != color_data.end() && offset < CM_ARGB_GEN2_A1_PACKET_LENGTH)
+        // Header size check (1 + 5 bytes for header)
+        if((offset + 5) >= CM_ARGB_GEN2_A1_PACKET_LENGTH)
         {
-            usb_buf[offset++] = *it;
-            it++;
+            LOG_ERROR("[Cooler Master ARGB Gen 2 A1] Packet header overflow prevented");
+            return;
         }
 
-        if(p >= CM_ARGB_GEN2_A1_PACKETS_PER_CHANNEL - 1 || it == color_data.end())
+        try
         {
-            /*--------------------------*\
-            | Rewrite as end packet      |
-            \*--------------------------*/
-            usb_buf[1] = p + 0x80;
+            // Packet header
+            usb_buf.at(offset++) = pckt_idx;
+            usb_buf.at(offset++) = CM_ARGB_GEN2_A1_SET_RGB_VALUES;
+            usb_buf.at(offset++) = CM_ARGB_GEN2_A1_WRITE;
+            usb_buf.at(offset++) = 1u << zone_id;
+            usb_buf.at(offset++) = 1u << subchannel_id;
+
+            // Fill packet with color data
+            while(it != color_data.end() && offset < CM_ARGB_GEN2_A1_PACKET_LENGTH)
+            {
+                usb_buf.at(offset++) = *it;
+                ++it;
+            }
+
+            // Mark as end packet if needed
+            if(pckt_idx >= CM_ARGB_GEN2_A1_PACKETS_PER_CHANNEL - 1 || it == color_data.end())
+            {
+                usb_buf.at(1) = pckt_idx + 0x80;
+            }
+        }
+        catch(const std::out_of_range& e)
+        {
+            LOG_ERROR("[Cooler Master ARGB Gen 2 A1] Buffer access out of bounds");
+            return;
         }
 
-        hid_write(dev, usb_buf, CM_ARGB_GEN2_A1_PACKET_LENGTH);
+        // Send packet
+        if(hid_write(dev, usb_buf.data(), CM_ARGB_GEN2_A1_PACKET_LENGTH) < 0)
+        {
+            LOG_ERROR("[Cooler Master ARGB Gen 2 A1] Error sending color data to device: %ls", hid_error(dev));
+            return;
+        }
 
-        /*-----------------------------------------------*\
-        | This device needs some delay before we send     |
-        | any other packet :(                             |
-        | This time is critical since the device is       |
-        | still latching its input buffer.                |
-        | Reducing this may start to introduce artifacts  |
-        \*-----------------------------------------------*/
-        std::this_thread::sleep_for(std::chrono::milliseconds(CM_ARGB_GEN2_A1_SLEEP_MEDIUM));
+        /*----------------------------*\
+        | Await an ack as it signals   |
+        | that the command was         |
+        | successfully processed.      |
+        | Also helps in keeping the    |
+        | timings as tight as possible |
+        \*----------------------------*/
+        std::array<unsigned char, CM_ARGB_GEN2_A1_PACKET_LENGTH> ack_buf{};
+        int res = hid_read_timeout(dev, ack_buf.data(), CM_ARGB_GEN2_A1_PACKET_LENGTH, CM_ARGB_GEN2_A1_ACK_TIMEOUT);
+
+        if(res < 0)
+        {
+            LOG_ERROR("[Cooler Master ARGB Gen 2 A1] Error reading acknowledgment: %ls", hid_error(dev));
+            return;
+        }
+        LOG_DEBUG("[Cooler Master ARGB Gen 2 A1] %s acknowledgment for packet %d [channel %d -> subchannel %d]",
+                  (res > 0) ? "Received" : "No", pckt_idx + 1, zone_id + 1, subchannel_id + 1);
     }
 
     /*---------------------------------------------*\
@@ -240,20 +277,20 @@ void CMARGBGen2A1controller::SendChannelColors(unsigned int zone_id, unsigned in
 
 void CMARGBGen2A1controller::SetMode(unsigned int mode_value, unsigned char speed, unsigned char brightness, RGBColor color, bool random)
 {
-    unsigned char usb_buf[CM_ARGB_GEN2_A1_PACKET_LENGTH];
+    std::array<unsigned char, CM_ARGB_GEN2_A1_PACKET_LENGTH> usb_buf{};
 
     /*---------------------------------------------*\
     | Switch to hardware mode if needed             |
     \*---------------------------------------------*/
     if(software_mode_activated)
     {
-        memset(usb_buf, 0x00, CM_ARGB_GEN2_A1_PACKET_LENGTH);
+        usb_buf.fill(0x00);
 
         usb_buf[1] = CM_ARGB_GEN2_A1_COMMAND;
         usb_buf[2] = CM_ARGB_GEN2_A1_LIGHTNING_CONTROL;
         usb_buf[3] = CM_ARGB_GEN2_A1_WRITE;
 
-        hid_write(dev, usb_buf, CM_ARGB_GEN2_A1_PACKET_LENGTH);
+        hid_write(dev, usb_buf.data(), CM_ARGB_GEN2_A1_PACKET_LENGTH);
 
         software_mode_activated = false;
 
@@ -263,7 +300,7 @@ void CMARGBGen2A1controller::SetMode(unsigned int mode_value, unsigned char spee
     /*---------------------------------------------*\
     | Set the mode values and write to the device   |
     \*---------------------------------------------*/
-    memset(usb_buf, 0x00, CM_ARGB_GEN2_A1_PACKET_LENGTH);
+    usb_buf.fill(0x00);
 
     usb_buf[1] = CM_ARGB_GEN2_A1_COMMAND;
     usb_buf[2] = CM_ARGB_GEN2_A1_HW_MODE_SETUP;
@@ -280,9 +317,9 @@ void CMARGBGen2A1controller::SetMode(unsigned int mode_value, unsigned char spee
     {
         usb_buf[7]  = CM_ARGB_GEN2_A1_SPEED_MAX;
         usb_buf[8]  = CM_ARGB_GEN2_A1_BRIGHTNESS_MAX;
-        usb_buf[9]  = 0xFF; // R
-        usb_buf[10] = 0xFF; // G
-        usb_buf[11] = 0xFF; // B
+        usb_buf[9]  = 0xFF;                                // R
+        usb_buf[10] = 0xFF;                                // G`
+        usb_buf[11] = 0xFF;                                // B
     }
     else
     {
@@ -294,7 +331,7 @@ void CMARGBGen2A1controller::SetMode(unsigned int mode_value, unsigned char spee
         usb_buf[12] = random;
     }
 
-    hid_write(dev, usb_buf, CM_ARGB_GEN2_A1_PACKET_LENGTH);
+    hid_write(dev, usb_buf.data(), CM_ARGB_GEN2_A1_PACKET_LENGTH);
 
     std::this_thread::sleep_for(std::chrono::milliseconds(CM_ARGB_GEN2_A1_SLEEP_LONG));
 
@@ -323,12 +360,12 @@ std::vector<unsigned char> CMARGBGen2A1controller::CreateColorData(std::vector<R
 
 void CMARGBGen2A1controller::SetCustomSequence(unsigned int zone_id)
 {
-    unsigned char usb_buf[CM_ARGB_GEN2_A1_PACKET_LENGTH];
+    std::array<unsigned char, CM_ARGB_GEN2_A1_PACKET_LENGTH> usb_buf{};
 
     /*---------------------------------------------*\
     | Set custom speed for sequence mode            |
     \*---------------------------------------------*/
-    memset(usb_buf, 0x00, CM_ARGB_GEN2_A1_PACKET_LENGTH);
+    usb_buf.fill(0x00);
 
     usb_buf[1] = CM_ARGB_GEN2_A1_COMMAND;
     usb_buf[2] = CM_ARGB_GEN2_A1_CUSTOM_SPEED;
@@ -336,7 +373,7 @@ void CMARGBGen2A1controller::SetCustomSequence(unsigned int zone_id)
     usb_buf[4] = 1 << zone_id; // CHANNEL
     usb_buf[5] = 0x32;
 
-    hid_write(dev, usb_buf, CM_ARGB_GEN2_A1_PACKET_LENGTH);
+    hid_write(dev, usb_buf.data(), CM_ARGB_GEN2_A1_PACKET_LENGTH);
 
     std::this_thread::sleep_for(std::chrono::milliseconds(CM_ARGB_GEN2_A1_SLEEP_SHORT));
 
@@ -349,30 +386,30 @@ void CMARGBGen2A1controller::SetPipelineStaticSequence(unsigned int zone_id)
     | Set the mode sequence to full static             |
     | All steps on the effect pipeline to 0x01 STATIC  |
     \*------------------------------------------------*/
-    unsigned char usb_buf[CM_ARGB_GEN2_A1_PACKET_LENGTH];
-    memset(usb_buf, CM_ARGB_GEN2_A1_STATIC_MODE, CM_ARGB_GEN2_A1_PACKET_LENGTH);
+    std::array<unsigned char, CM_ARGB_GEN2_A1_PACKET_LENGTH> usb_buf{};
 
-    usb_buf[0]  = 0x00;
-    usb_buf[1]  = CM_ARGB_GEN2_A1_COMMAND;
-    usb_buf[2]  = CM_ARGB_GEN2_A1_CUSTOM_SEQUENCES;
-    usb_buf[3]  = CM_ARGB_GEN2_A1_WRITE;
-    usb_buf[4]  = 1 << zone_id;
+    usb_buf.fill(CM_ARGB_GEN2_A1_STATIC_MODE);
 
-    hid_write(dev, usb_buf, CM_ARGB_GEN2_A1_PACKET_LENGTH);
+    usb_buf[0] = 0x00;
+    usb_buf[1] = CM_ARGB_GEN2_A1_COMMAND;
+    usb_buf[2] = CM_ARGB_GEN2_A1_CUSTOM_SEQUENCES;
+    usb_buf[3] = CM_ARGB_GEN2_A1_WRITE;
+    usb_buf[4] = 1 << zone_id;
+
+    hid_write(dev, usb_buf.data(), CM_ARGB_GEN2_A1_PACKET_LENGTH);
 
     std::this_thread::sleep_for(std::chrono::milliseconds(CM_ARGB_GEN2_A1_SLEEP_LONG));
 }
 
 void CMARGBGen2A1controller::ResetDevice()
 {
-    unsigned char usb_buf[CM_ARGB_GEN2_A1_PACKET_LENGTH];
+    std::array<unsigned char, CM_ARGB_GEN2_A1_PACKET_LENGTH> usb_buf{};
 
-    memset(usb_buf, 0x00, CM_ARGB_GEN2_A1_PACKET_LENGTH);
-    usb_buf[1]  = CM_ARGB_GEN2_A1_COMMAND;
-    usb_buf[2]  = CM_ARGB_GEN2_A1_RESET;
-    usb_buf[3]  = CM_ARGB_GEN2_A1_WRITE;
+    usb_buf[1] = CM_ARGB_GEN2_A1_COMMAND;
+    usb_buf[2] = CM_ARGB_GEN2_A1_RESET;
+    usb_buf[3] = CM_ARGB_GEN2_A1_WRITE;
 
-    hid_write(dev, usb_buf, CM_ARGB_GEN2_A1_PACKET_LENGTH);
+    hid_write(dev, usb_buf.data(), CM_ARGB_GEN2_A1_PACKET_LENGTH);
 
     std::this_thread::sleep_for(std::chrono::milliseconds(CM_ARGB_GEN2_A1_SLEEP_LONG));
 }

@@ -10,9 +10,8 @@
 |   SPDX-License-Identifier: GPL-2.0-only                   |
 \*---------------------------------------------------------*/
 
-#include <chrono>
-#include <thread>
 #include "RGBController_CMARGBGen2A1Controller.h"
+#include "CMARGBGen2A1Controller.h"
 
 /**------------------------------------------------------------------*\
     @name Coolermaster ARGB A1
@@ -191,6 +190,8 @@ RGBController_CMARGBGen2A1Controller::~RGBController_CMARGBGen2A1Controller()
 
 void RGBController_CMARGBGen2A1Controller::SetupZones()
 {
+    LOG_TRACE("[%s] In SetupZones(): Configuring zones", this->name.c_str());
+
     unsigned int total_leds = 0;
 
     for(unsigned int channel = 0; channel < CM_ARGB_GEN2_A1_CHANNEL_COUNT; channel++)
@@ -216,11 +217,14 @@ void RGBController_CMARGBGen2A1Controller::SetupZones()
         leds[i].name = "LED " + std::to_string(i + 1);
     }
 
+    LOG_TRACE("[%s] In SetupZones(): Updating colors", this->name.c_str());
     SetupColors();
 }
 
 void RGBController_CMARGBGen2A1Controller::ResizeZone(int zone, int new_size)
 {
+    LOG_TRACE("[%s] Entered ResizeZone()", this->name.c_str());
+    LOG_DEBUG("[%s] Resizing zone %d to %d", this->name.c_str(), zone + 1, new_size);
     zones[zone].leds_count = new_size;
 
     unsigned int total_leds = 0;
@@ -239,11 +243,13 @@ void RGBController_CMARGBGen2A1Controller::ResizeZone(int zone, int new_size)
 
     controller->SetupZoneSize(zone, new_size);
 
+    LOG_TRACE("[%s] Updating colors", this->name.c_str());
     SetupColors();
 }
 
 void RGBController_CMARGBGen2A1Controller::DeviceUpdateLEDs()
 {
+    LOG_TRACE("[%s] Entered DeviceUpdateLEDs()", this->name.c_str());
     for(unsigned int channel = 0; channel < CM_ARGB_GEN2_A1_CHANNEL_COUNT; channel ++)
     {
         if (zones[channel].segments.size() > 0)
@@ -256,6 +262,7 @@ void RGBController_CMARGBGen2A1Controller::DeviceUpdateLEDs()
         }
         else
         {
+            LOG_DEBUG("[%s] Channel %d has no segments, updating all subchannels", this->name.c_str(), channel + 1 );
             UpdateSegmentLEDs(channel, CM_ARGB_GEN2_A1_SUBCHANNEL_ALL);
         }
     }
@@ -276,6 +283,8 @@ void RGBController_CMARGBGen2A1Controller::UpdateZoneLEDs(int zone)
 
 void RGBController_CMARGBGen2A1Controller::UpdateSegmentLEDs(int zone, int subchannel)
 {
+    LOG_TRACE("[%s] Entered UpdateSegmentLEDs()", this->name.c_str());
+    LOG_DEBUG("[%s] Updating Zone %d and subchannel %d", this->name.c_str(), zone + 1, subchannel != CM_ARGB_GEN2_A1_SUBCHANNEL_ALL ? subchannel + 1 : CM_ARGB_GEN2_A1_SUBCHANNEL_ALL );
     if(zones[zone].leds_count <= 0)
     {
         return;
@@ -289,6 +298,7 @@ void RGBController_CMARGBGen2A1Controller::UpdateSegmentLEDs(int zone, int subch
 
     if(use_direct_mode)
     {
+        LOG_DEBUG("[%s] Using direct mode", this->name.c_str());
         if(zones[zone].segments.size() > 0)
         {
             start += zones[zone].segments[subchannel].start_idx;
@@ -301,11 +311,13 @@ void RGBController_CMARGBGen2A1Controller::UpdateSegmentLEDs(int zone, int subch
         return;
     }
 
-    controller->SendChannelColors(zone, CM_ARGB_GEN2_A1_SUBCHANNEL_ALL, color_vector);
+    LOG_DEBUG("[%s] In UpdateSegmentLEDs(): Using all subchannel update mode", this->name.c_str());
+    // controller->SendChannelColors(zone, CM_ARGB_GEN2_A1_SUBCHANNEL_ALL, color_vector);
 }
 
 void RGBController_CMARGBGen2A1Controller::UpdateSingleLED(int /*led*/)
 {
+    LOG_TRACE("[%s] Entered UpdateSingleLED()", this->name.c_str());
     DeviceUpdateLEDs();
 }
 
@@ -316,8 +328,10 @@ void RGBController_CMARGBGen2A1Controller::SetCustomMode()
 
 void RGBController_CMARGBGen2A1Controller::DeviceUpdateMode()
 {
+    LOG_TRACE("[%s] Entered DeviceUpdateMode()", this->name.c_str());
     const mode& active = modes[active_mode];
 
+    LOG_DEBUG("[%s] Updating mode %d", this->name.c_str(), active.value);
     if(active.value == CM_ARGB_GEN2_A1_DIRECT_MODE)
     {
         controller->SetupDirectMode();
@@ -340,6 +354,7 @@ void RGBController_CMARGBGen2A1Controller::DeviceUpdateMode()
 
 void RGBController_CMARGBGen2A1Controller::DeviceSaveMode()
 {
+    LOG_TRACE("[%s] Entered DeviceSaveMode()", this->name.c_str());
     controller->SaveToFlash();
+    LOG_DEBUG("[%s] Saved mode %d to flash", this->name.c_str(), modes[active_mode].value);
 }
-

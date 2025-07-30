@@ -13,17 +13,20 @@
 #pragma once
 
 #include <string>
-#include <hidapi.h>
+#include <hidapi/hidapi.h>
 #include "RGBController.h"
+#include <LogManager.h>
 
 #define CM_ARGB_GEN2_A1_PACKET_LENGTH 65
-#define CM_ARGB_GEN2_A1_CHANNEL_MAX_SIZE 72
+#define CM_ARGB_GEN2_A1_CHANNEL_MAX_SIZE 60
 #define CM_ARGB_GEN2_A1_CHANNEL_COUNT 3
-#define CM_ARGB_GEN2_A1_PACKETS_PER_CHANNEL 2
+#define CM_ARGB_GEN2_A1_PACKETS_PER_CHANNEL 4
 
-#define CM_ARGB_GEN2_A1_SLEEP_SHORT     5
-#define CM_ARGB_GEN2_A1_SLEEP_MEDIUM    45
-#define CM_ARGB_GEN2_A1_SLEEP_LONG      70
+#define CM_ARGB_GEN2_A1_SLEEP_SHORT     3
+#define CM_ARGB_GEN2_A1_SLEEP_MEDIUM    20
+#define CM_ARGB_GEN2_A1_ACK_TIMEOUT     25
+#define CM_ARGB_GEN2_A1_SLEEP_LONG      75
+
 
 enum
 {
