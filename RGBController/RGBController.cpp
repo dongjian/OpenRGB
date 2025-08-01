@@ -105,6 +105,11 @@ std::string RGBController::GetLocation()
     return(location);
 }
 
+device_type RGBController::GetDeviceType()
+{
+    return(type);
+}
+
 std::string RGBController::GetModeName(unsigned int mode)
 {
     return(modes[mode].name);
@@ -1996,6 +2001,25 @@ void RGBController::SetAllZoneLEDs(int zone, RGBColor color)
     }
 }
 
+bool RGBController::GetHidden()
+{
+    return(flags & CONTROLLER_FLAG_HIDDEN);
+}
+
+void RGBController::SetHidden(bool hidden)
+{
+    if(hidden)
+    {
+        flags |= CONTROLLER_FLAG_HIDDEN;
+        SignalUpdate(RGBCONTROLLER_UPDATE_REASON_HIDDEN);
+    }
+    else
+    {
+        flags &= ~CONTROLLER_FLAG_HIDDEN;
+        SignalUpdate(RGBCONTROLLER_UPDATE_REASON_UNHIDDEN);
+    }
+}
+
 int RGBController::GetMode()
 {
     return(active_mode);
@@ -2006,68 +2030,6 @@ void RGBController::SetMode(int mode)
     active_mode = mode;
 
     UpdateMode();
-}
-
-void RGBController::RegisterUpdateCallback(RGBControllerCallback new_callback, void * new_callback_arg)
-{
-    UpdateCallbacks.push_back(new_callback);
-    UpdateCallbackArgs.push_back(new_callback_arg);
-}
-
-void RGBController::UnregisterUpdateCallback(void * callback_arg)
-{
-    for(unsigned int callback_idx = 0; callback_idx < UpdateCallbackArgs.size(); callback_idx++ )
-    {
-        if(UpdateCallbackArgs[callback_idx] == callback_arg)
-        {
-            UpdateCallbackArgs.erase(UpdateCallbackArgs.begin() + callback_idx);
-            UpdateCallbacks.erase(UpdateCallbacks.begin() + callback_idx);
-
-            break;
-        }
-    }
-}
-
-void RGBController::ClearCallbacks()
-{
-    UpdateCallbacks.clear();
-    UpdateCallbackArgs.clear();
-}
-
-void RGBController::SignalUpdate()
-{
-    UpdateMutex.lock();
-
-    /*-------------------------------------------------*\
-    | Client info has changed, call the callbacks       |
-    \*-------------------------------------------------*/
-    for(unsigned int callback_idx = 0; callback_idx < UpdateCallbacks.size(); callback_idx++)
-    {
-        UpdateCallbacks[callback_idx](UpdateCallbackArgs[callback_idx]);
-    }
-
-    UpdateMutex.unlock();
-}
-void RGBController::UpdateLEDs()
-{
-    CallFlag_UpdateLEDs = true;
-
-    SignalUpdate();
-}
-
-void RGBController::UpdateMode()
-{
-    CallFlag_UpdateMode = true;
-}
-
-void RGBController::SaveMode()
-{
-    DeviceSaveMode();
-}
-
-void RGBController::DeviceUpdateLEDs()
-{
-
 }
 
 void RGBController::SetCustomMode()
@@ -2101,6 +2063,85 @@ void RGBController::SetCustomMode()
             }
         }
     }
+
+    UpdateMode();
+}
+
+void RGBController::RegisterUpdateCallback(RGBControllerCallback new_callback, void * new_callback_arg)
+{
+    UpdateCallbacks.push_back(new_callback);
+    UpdateCallbackArgs.push_back(new_callback_arg);
+}
+
+void RGBController::UnregisterUpdateCallback(void * callback_arg)
+{
+    for(unsigned int callback_idx = 0; callback_idx < UpdateCallbackArgs.size(); callback_idx++ )
+    {
+        if(UpdateCallbackArgs[callback_idx] == callback_arg)
+        {
+            UpdateCallbackArgs.erase(UpdateCallbackArgs.begin() + callback_idx);
+            UpdateCallbacks.erase(UpdateCallbacks.begin() + callback_idx);
+
+            break;
+        }
+    }
+}
+
+void RGBController::ClearCallbacks()
+{
+    UpdateCallbacks.clear();
+    UpdateCallbackArgs.clear();
+}
+
+void RGBController::SignalUpdate(unsigned int update_reason)
+{
+    UpdateMutex.lock();
+
+    /*-------------------------------------------------*\
+    | Client info has changed, call the callbacks       |
+    \*-------------------------------------------------*/
+    for(unsigned int callback_idx = 0; callback_idx < UpdateCallbacks.size(); callback_idx++)
+    {
+        UpdateCallbacks[callback_idx](UpdateCallbackArgs[callback_idx], update_reason);
+    }
+
+    UpdateMutex.unlock();
+}
+
+void RGBController::UpdateLEDs()
+{
+    CallFlag_UpdateLEDs = true;
+
+    SignalUpdate(RGBCONTROLLER_UPDATE_REASON_UPDATELEDS);
+}
+
+void RGBController::UpdateZoneLEDs(int zone)
+{
+    DeviceUpdateZoneLEDs(zone);
+}
+
+void RGBController::UpdateSingleLED(int led)
+{
+    DeviceUpdateSingleLED(led);
+}
+
+void RGBController::UpdateMode()
+{
+    CallFlag_UpdateMode = true;
+
+    SignalUpdate(RGBCONTROLLER_UPDATE_REASON_UPDATEMODE);
+}
+
+void RGBController::SaveMode()
+{
+    DeviceSaveMode();
+
+    SignalUpdate(RGBCONTROLLER_UPDATE_REASON_SAVEMODE);
+}
+
+void RGBController::DeviceUpdateLEDs()
+{
+
 }
 
 void RGBController::DeviceUpdateMode()
@@ -2158,11 +2199,22 @@ void RGBController::DeviceSaveMode()
 void RGBController::ClearSegments(int zone)
 {
     zones[zone].segments.clear();
+
+    SignalUpdate(RGBCONTROLLER_UPDATE_REASON_CLEARSEGMENTS);
 }
 
 void RGBController::AddSegment(int zone, segment new_segment)
 {
     zones[zone].segments.push_back(new_segment);
+
+    SignalUpdate(RGBCONTROLLER_UPDATE_REASON_ADDSEGMENT);
+}
+
+void RGBController::ResizeZone(int zone, int new_size)
+{
+    DeviceResizeZone(zone, new_size);
+
+    SignalUpdate(RGBCONTROLLER_UPDATE_REASON_RESIZEZONE);
 }
 
 std::string device_type_to_str(device_type type)

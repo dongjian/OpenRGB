@@ -225,6 +225,7 @@ enum
     CONTROLLER_FLAG_LOCAL               = (1 << 0), /* Device is local to this instance */
     CONTROLLER_FLAG_REMOTE              = (1 << 1), /* Device is on a remote instance   */
     CONTROLLER_FLAG_VIRTUAL             = (1 << 2), /* Device is a virtual device       */
+    CONTROLLER_FLAG_HIDDEN              = (1 << 3), /* Device is hidden                 */
 
     CONTROLLER_FLAG_RESET_BEFORE_UPDATE = (1 << 8), /* Device resets update flag before */
                                                     /* calling update function          */
@@ -233,16 +234,31 @@ enum
 /*------------------------------------------------------------------*\
 | RGBController Callback Types                                       |
 \*------------------------------------------------------------------*/
-typedef void (*RGBControllerCallback)(void *);
+typedef void (*RGBControllerCallback)(void *, unsigned int);
+
+/*------------------------------------------------------------------*\
+| Update Reason Codes                                                |
+\*------------------------------------------------------------------*/
+enum
+{
+    RGBCONTROLLER_UPDATE_REASON_UPDATELEDS,         /* UpdateLEDs() called              */
+    RGBCONTROLLER_UPDATE_REASON_UPDATEMODE,         /* UpdateMode() called              */
+    RGBCONTROLLER_UPDATE_REASON_SAVEMODE,           /* SaveMode() called                */
+    RGBCONTROLLER_UPDATE_REASON_RESIZEZONE,         /* ResizeZone() called              */
+    RGBCONTROLLER_UPDATE_REASON_CLEARSEGMENTS,      /* ClearSegments() called           */
+    RGBCONTROLLER_UPDATE_REASON_ADDSEGMENT,         /* AddSegment() called              */
+    RGBCONTROLLER_UPDATE_REASON_HIDDEN,             /* Hidden flag set                  */
+    RGBCONTROLLER_UPDATE_REASON_UNHIDDEN,           /* Hidden flag cleared              */
+};
 
 std::string device_type_to_str(device_type type);
 
 class RGBControllerInterface
 {
 public:
-    virtual void            SetupColors()                                                                       = 0;
-
-    virtual unsigned int    GetLEDsInZone(unsigned int zone)                                                    = 0;
+    /*--------------------------------------------------------------*\
+    | Controller Information                                         |
+    \*--------------------------------------------------------------*/
     virtual std::string     GetName()                                                                           = 0;
     virtual std::string     GetVendor()                                                                         = 0;
     virtual std::string     GetDescription()                                                                    = 0;
@@ -250,18 +266,40 @@ public:
     virtual std::string     GetSerial()                                                                         = 0;
     virtual std::string     GetLocation()                                                                       = 0;
 
-    virtual std::string     GetModeName(unsigned int mode)                                                      = 0;
-    virtual std::string     GetZoneName(unsigned int zone)                                                      = 0;
-    virtual std::string     GetLEDName(unsigned int led)                                                        = 0;
+    virtual device_type     GetDeviceType()                                                                     = 0;
 
+    /*--------------------------------------------------------------*\
+    | Hidden Flag Functions                                          |
+    \*--------------------------------------------------------------*/
+    virtual bool            GetHidden()                                                                         = 0;
+    virtual void            SetHidden(bool hidden)                                                              = 0;
+
+    /*--------------------------------------------------------------*\
+    | Zone Functions                                                 |
+    \*--------------------------------------------------------------*/
+    virtual std::string     GetZoneName(unsigned int zone)                                                      = 0;
+    virtual unsigned int    GetLEDsInZone(unsigned int zone)                                                    = 0;
+
+    /*--------------------------------------------------------------*\
+    | Mode Functions                                                 |
+    \*--------------------------------------------------------------*/
+    virtual std::string     GetModeName(unsigned int mode)                                                      = 0;
+    virtual int             GetMode()                                                                           = 0;
+    virtual void            SetMode(int mode)                                                                   = 0;
+    virtual void            SetCustomMode()                                                                     = 0;
+
+    /*--------------------------------------------------------------*\
+    | LED Functions                                                  |
+    \*--------------------------------------------------------------*/
+    virtual std::string     GetLEDName(unsigned int led)                                                        = 0;
     virtual RGBColor        GetLED(unsigned int led)                                                            = 0;
     virtual void            SetLED(unsigned int led, RGBColor color)                                            = 0;
     virtual void            SetAllLEDs(RGBColor color)                                                          = 0;
     virtual void            SetAllZoneLEDs(int zone, RGBColor color)                                            = 0;
 
-    virtual int             GetMode()                                                                           = 0;
-    virtual void            SetMode(int mode)                                                                   = 0;
-
+    /*--------------------------------------------------------------*\
+    | Serialized Description Functions                               |
+    \*--------------------------------------------------------------*/
     virtual unsigned char * GetDeviceDescription(unsigned int protocol_version)                                 = 0;
     virtual void            ReadDeviceDescription(unsigned char* data_buf, unsigned int protocol_version)       = 0;
 
@@ -277,49 +315,37 @@ public:
     virtual unsigned char * GetSingleLEDColorDescription(int led)                                               = 0;
     virtual void            SetSingleLEDColorDescription(unsigned char* data_buf)                               = 0;
 
+    virtual unsigned char * GetSegmentDescription(int zone, segment new_segment)                                = 0;
+    virtual void            SetSegmentDescription(unsigned char* data_buf)                                      = 0;
+
+    /*--------------------------------------------------------------*\
+    | Update Callback Functions                                      |
+    \*--------------------------------------------------------------*/
     virtual void            RegisterUpdateCallback(RGBControllerCallback new_callback, void * new_callback_arg) = 0;
     virtual void            UnregisterUpdateCallback(void * callback_arg)                                       = 0;
     virtual void            ClearCallbacks()                                                                    = 0;
-    virtual void            SignalUpdate()                                                                      = 0;
+    virtual void            SignalUpdate(unsigned int update_reason)                                            = 0;
 
+    /*--------------------------------------------------------------*\
+    | Device Update Functions                                        |
+    \*--------------------------------------------------------------*/
     virtual void            UpdateLEDs()                                                                        = 0;
-    //virtual void          UpdateZoneLEDs(int zone)                                                            = 0;
-    //virtual void          UpdateSingleLED(int led)                                                            = 0;
+    virtual void            UpdateZoneLEDs(int zone)                                                            = 0;
+    virtual void            UpdateSingleLED(int led)                                                            = 0;
 
     virtual void            UpdateMode()                                                                        = 0;
     virtual void            SaveMode()                                                                          = 0;
 
-    virtual void            DeviceCallThreadFunction()                                                          = 0;
-
     virtual void            ClearSegments(int zone)                                                             = 0;
     virtual void            AddSegment(int zone, segment new_segment)                                           = 0;
 
-    /*---------------------------------------------------------*\
-    | Functions to be implemented in device implementation      |
-    \*---------------------------------------------------------*/
-    virtual void            SetupZones()                                                                        = 0;
-
     virtual void            ResizeZone(int zone, int new_size)                                                  = 0;
-
-    virtual void            DeviceUpdateLEDs()                                                                  = 0;
-    virtual void            UpdateZoneLEDs(int zone)                                                            = 0;
-    virtual void            UpdateSingleLED(int led)                                                            = 0;
-
-    virtual void            DeviceUpdateMode()                                                                  = 0;
-    virtual void            DeviceSaveMode()                                                                    = 0;
-
-    virtual void            SetCustomMode()                                                                     = 0;
 };
 
 class RGBController : public RGBControllerInterface
 {
 public:
     std::string             name;           /* controller name          */
-    std::string             vendor;         /* controller vendor        */
-    std::string             description;    /* controller description   */
-    std::string             version;        /* controller version       */
-    std::string             serial;         /* controller serial number */
-    std::string             location;       /* controller location      */
     std::vector<led>        leds;           /* LEDs                     */
     std::vector<zone>       zones;          /* Zones                    */
     std::vector<mode>       modes;          /* Modes                    */
@@ -336,12 +362,9 @@ public:
     RGBController();
     virtual ~RGBController();
 
-    /*---------------------------------------------------------*\
-    | Generic functions implemented in RGBController.cpp        |
-    \*---------------------------------------------------------*/
-    void                    SetupColors();
-
-    unsigned int            GetLEDsInZone(unsigned int zone);
+    /*--------------------------------------------------------------*\
+    | Controller Information                                         |
+    \*--------------------------------------------------------------*/
     std::string             GetName();
     std::string             GetVendor();
     std::string             GetDescription();
@@ -349,18 +372,40 @@ public:
     std::string             GetSerial();
     std::string             GetLocation();
 
-    std::string             GetModeName(unsigned int mode);
-    std::string             GetZoneName(unsigned int zone);
-    std::string             GetLEDName(unsigned int led);
+    device_type             GetDeviceType();
 
+    /*--------------------------------------------------------------*\
+    | Hidden Flag Functions                                          |
+    \*--------------------------------------------------------------*/
+    bool                    GetHidden();
+    void                    SetHidden(bool hidden);
+
+    /*--------------------------------------------------------------*\
+    | Zone Functions                                                 |
+    \*--------------------------------------------------------------*/
+    std::string             GetZoneName(unsigned int zone);
+    unsigned int            GetLEDsInZone(unsigned int zone);
+
+    /*--------------------------------------------------------------*\
+    | Mode Functions                                                 |
+    \*--------------------------------------------------------------*/
+    std::string             GetModeName(unsigned int mode);
+    int                     GetMode();
+    void                    SetMode(int mode);
+    void                    SetCustomMode();
+
+    /*--------------------------------------------------------------*\
+    | LED Functions                                                  |
+    \*--------------------------------------------------------------*/
+    std::string             GetLEDName(unsigned int led);
     RGBColor                GetLED(unsigned int led);
     void                    SetLED(unsigned int led, RGBColor color);
     void                    SetAllLEDs(RGBColor color);
     void                    SetAllZoneLEDs(int zone, RGBColor color);
 
-    int                     GetMode();
-    void                    SetMode(int mode);
-
+    /*--------------------------------------------------------------*\
+    | Serialized Description Functions                               |
+    \*--------------------------------------------------------------*/
     unsigned char *         GetDeviceDescription(unsigned int protocol_version);
     void                    ReadDeviceDescription(unsigned char* data_buf, unsigned int protocol_version);
 
@@ -379,14 +424,20 @@ public:
     unsigned char *         GetSegmentDescription(int zone, segment new_segment);
     void                    SetSegmentDescription(unsigned char* data_buf);
 
+    /*--------------------------------------------------------------*\
+    | Update Callback Functions                                      |
+    \*--------------------------------------------------------------*/
     void                    RegisterUpdateCallback(RGBControllerCallback new_callback, void * new_callback_arg);
     void                    UnregisterUpdateCallback(void * callback_arg);
     void                    ClearCallbacks();
-    void                    SignalUpdate();
+    void                    SignalUpdate(unsigned int update_reason);
 
+    /*--------------------------------------------------------------*\
+    | Device Update Functions                                        |
+    \*--------------------------------------------------------------*/
     void                    UpdateLEDs();
-    //void                    UpdateZoneLEDs(int zone);
-    //void                    UpdateSingleLED(int led);
+    void                    UpdateZoneLEDs(int zone);
+    void                    UpdateSingleLED(int led);
 
     void                    UpdateMode();
     void                    SaveMode();
@@ -396,21 +447,31 @@ public:
     void                    ClearSegments(int zone);
     void                    AddSegment(int zone, segment new_segment);
 
+    void                    ResizeZone(int zone, int new_size);
+
+    /*--------------------------------------------------------------*\
+    | Functions not part of interface for internal use only          |
+    \*--------------------------------------------------------------*/
+    void                    SetupColors();
+
     /*---------------------------------------------------------*\
     | Functions to be implemented in device implementation      |
     \*---------------------------------------------------------*/
-    virtual void            SetupZones()                                = 0;
-
-    virtual void            ResizeZone(int zone, int new_size)          = 0;
+    virtual void            DeviceResizeZone(int zone, int new_size)    = 0;
 
     virtual void            DeviceUpdateLEDs()                          = 0;
-    virtual void            UpdateZoneLEDs(int zone)                    = 0;
-    virtual void            UpdateSingleLED(int led)                    = 0;
+    virtual void            DeviceUpdateZoneLEDs(int zone)              = 0;
+    virtual void            DeviceUpdateSingleLED(int led)              = 0;
 
     virtual void            DeviceUpdateMode()                          = 0;
     void                    DeviceSaveMode();
 
-    void                    SetCustomMode();
+protected:
+    std::string             vendor;         /* controller vendor        */
+    std::string             description;    /* controller description   */
+    std::string             version;        /* controller version       */
+    std::string             serial;         /* controller serial number */
+    std::string             location;       /* controller location      */
 
 private:
     std::thread*            DeviceCallThread;

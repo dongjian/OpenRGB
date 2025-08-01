@@ -56,6 +56,13 @@ void RGBController_Network::ResizeZone(int zone, int new_size)
     client->WaitOnControllerData();
 }
 
+void RGBController_Network::DeviceResizeZone(int /*zone*/, int /*new_size*/)
+{
+    /*-----------------------------------------------------*\
+    | Does nothing, as we override ResizeZone() directly    |
+    \*-----------------------------------------------------*/
+}
+
 void RGBController_Network::DeviceUpdateLEDs()
 {
     unsigned char * data = GetColorDescription();
@@ -68,7 +75,7 @@ void RGBController_Network::DeviceUpdateLEDs()
     delete[] data;
 }
 
-void RGBController_Network::UpdateZoneLEDs(int zone)
+void RGBController_Network::DeviceUpdateZoneLEDs(int zone)
 {
     unsigned char * data = GetZoneColorDescription(zone);
     unsigned int size;
@@ -80,7 +87,7 @@ void RGBController_Network::UpdateZoneLEDs(int zone)
     delete[] data;
 }
 
-void RGBController_Network::UpdateSingleLED(int led)
+void RGBController_Network::DeviceUpdateSingleLED(int led)
 {
     unsigned char * data = GetSingleLEDColorDescription(led);
 

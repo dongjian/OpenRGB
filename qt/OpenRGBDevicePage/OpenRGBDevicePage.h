@@ -37,7 +37,7 @@ public:
 
 private slots:
     void changeEvent(QEvent *event);
-    void UpdateInterface();
+    void UpdateInterface(unsigned int update_reason);
 
     void on_ColorWheelBox_colorChanged(const QColor color);
     void on_SwatchBox_swatchChanged(const QColor color);
@@ -88,6 +88,7 @@ private:
     QString ModeDescription(const mode& m);
 
 signals:
+    void RefreshList();
     void SetAllDevices(unsigned char red, unsigned char green, unsigned char blue);
     void SaveSizeProfile();
 };

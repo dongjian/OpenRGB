@@ -171,6 +171,14 @@ ResourceManager::ResourceManager()
     }
 
     /*-----------------------------------------------------*\
+    | Set server name                                       |
+    \*-----------------------------------------------------*/
+    std::string titleString = "OpenRGB ";
+    titleString.append(VERSION_STRING);
+
+    server->SetName(titleString);
+
+    /*-----------------------------------------------------*\
     | Enable legacy SDK workaround in server if configured  |
     \*-----------------------------------------------------*/
     if(server_settings.contains("legacy_workaround"))
@@ -2063,4 +2071,14 @@ bool ResourceManager::IsAnyDimmDetectorEnabled(json &detector_settings)
         }
     }
     return false;
+}
+
+void ResourceManager::RegisterNetworkPlugin(OpenRGBNetworkPlugin plugin)
+{
+    server->RegisterPlugin(plugin);
+}
+
+void ResourceManager::UnregisterNetworkPlugin(std::string plugin_name)
+{
+    server->UnregisterPlugin(plugin_name);
 }
