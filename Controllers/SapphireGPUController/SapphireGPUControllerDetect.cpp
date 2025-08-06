@@ -13,6 +13,7 @@
 #include "RGBController_SapphireNitroGlowV1.h"
 #include "RGBController_SapphireNitroGlowV3.h"
 #include "i2c_smbus.h"
+#include "i2c_amd_gpu.h"
 #include "pci_ids.h"
 
 #include <cstring>
@@ -35,29 +36,10 @@ enum
 *                                                                                          *
 \******************************************************************************************/
 
-static const char * RECOGNIZED_I2C_BUS_NAMES[] = {
-    "AMD ADL",
-    "AMDGPU DM i2c OEM bus",
-    nullptr
-};
-
-bool IsRecognizedI2CBus(i2c_smbus_interface* bus)
-{
-    size_t idx = 0;
-
-    const char *name;
-    while ((name = RECOGNIZED_I2C_BUS_NAMES[idx++]) != nullptr) {
-        if (std::strcmp(name, bus->device_name) == 0) return true;
-    }
-
-    return false;
-}
 
 bool TestForSapphireGPUController(i2c_smbus_interface* bus, unsigned char address)
 {
-    if (!IsRecognizedI2CBus(bus)) {
-        return false;
-    }
+    if (bus->pci_vendor == AMD_GPU_VEN && !is_amd_gpu_i2c_bus(bus)) return false;
 
     //Read a byte to test for presence
     return bus->i2c_smbus_read_byte(address) >= 0;
