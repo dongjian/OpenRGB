@@ -11,6 +11,7 @@
 
 #include "Detector.h"
 #include "pci_ids.h"
+#include "i2c_amd_gpu.h"
 #include "RGBController_PowerColorRedDevilGPU.h"
 #include "PowerColorRedDevilGPUController.h"
 
@@ -18,6 +19,8 @@ static const unsigned char indicator[3] = {0x01, 0x05, 0x00};
 
 void DetectPowerColorRedDevilGPUControllers(i2c_smbus_interface* bus, uint8_t i2c_addr, const std::string& name)
 {
+    if (!is_amd_gpu_i2c_bus(bus)) return;
+
     unsigned char data[3] = {0};
     int ret = bus->i2c_smbus_read_i2c_block_data(i2c_addr, 0x90, 3, data);
     if(ret == 3 && memcmp(data, indicator, 3) == 0)
