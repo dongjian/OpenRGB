@@ -13,6 +13,7 @@
 #include "LogManager.h"
 #include "LogitechProtocolCommon.h"
 #include "LogitechG203LController.h"
+#include "LogitechG110Controller.h"
 #include "LogitechG213Controller.h"
 #include "LogitechG560Controller.h"
 #include "LogitechG933Controller.h"
@@ -24,6 +25,7 @@
 #include "LogitechGLightsyncController.h"
 #include "LogitechLightspeedController.h"
 #include "LogitechX56Controller.h"
+#include "RGBController_LogitechG110.h"
 #include "RGBController_LogitechG203L.h"
 #include "RGBController_LogitechG213.h"
 #include "RGBController_LogitechG560.h"
@@ -67,6 +69,7 @@ using namespace std::chrono_literals;
 #define LOGITECH_G910_ORION_SPARK_PID               0xC32B
 #define LOGITECH_G910_PID                           0xC335
 #define LOGITECH_GPRO_KEYBOARD_1_PID                0xC339
+#define LOGITECH_G110_PID                           0xC22B
 
 /*-----------------------------------------------------*\
 | Mouse product IDs                                     |
@@ -142,6 +145,65 @@ using namespace std::chrono_literals;
 /*-----------------------------------------------------*\
 | Logitech Keyboards                                    |
 \*-----------------------------------------------------*/
+void DetectLogitechKeyboardG110()
+{
+    libusb_device** devices = nullptr;
+    ssize_t ret;
+
+    ret = libusb_init(NULL);
+    if (ret < 0)
+    {
+        return;
+    }
+
+    ret = libusb_get_device_list(NULL, &devices);
+    if (ret < 0)
+    {
+        libusb_exit(NULL);
+        return;
+    }
+
+    ssize_t deviceCount = ret;
+
+    for (int i = 0; i < deviceCount; i++)
+    {
+        libusb_device* device = devices[i];
+        libusb_device_descriptor descriptor;
+        ret = libusb_get_device_descriptor(device, &descriptor);
+
+        if (ret < 0)
+        {
+            continue;
+        }
+
+        if (descriptor.idVendor == LOGITECH_VID && descriptor.idProduct == LOGITECH_G110_PID)
+        {
+            LOG_INFO("Found Logitech G110 keyboard (046D:C22B)");
+
+            try
+            {
+                LogitechG110Controller* controller = new LogitechG110Controller(device, nullptr);
+                RGBController_LogitechG110* rgb_controller = new RGBController_LogitechG110(controller);
+                rgb_controller->name = "Logitech G110 Gaming Keyboard";
+                ResourceManager::get()->RegisterRGBController(rgb_controller);
+
+                LOG_INFO("G110 controller registered successfully");
+            }
+            catch (const std::exception& e)
+            {
+                LOG_ERROR("Failed to create G110 controller: %s", e.what());
+            }
+        }
+    }
+
+    if (devices != nullptr)
+    {
+        libusb_free_device_list(devices, 1);
+    }
+
+    libusb_exit(NULL);
+}
+
 void DetectLogitechKeyboardG213(hid_device_info* info, const std::string& name)
 {
     hid_device* dev = hid_open_path(info->path);
@@ -666,6 +728,7 @@ REGISTER_HID_DETECTOR_IP ("Logitech G815 RGB Mechanical Gaming Keyboard",   Dete
 REGISTER_HID_DETECTOR_IP ("Logitech G910 Orion Spark",                      DetectLogitechKeyboardG910, LOGITECH_VID, LOGITECH_G910_ORION_SPARK_PID,        1, 0xFF43);
 REGISTER_HID_DETECTOR_IP ("Logitech G910 Orion Spectrum",                   DetectLogitechKeyboardG910, LOGITECH_VID, LOGITECH_G910_PID,                    1, 0xFF43);
 REGISTER_HID_DETECTOR_IP ("Logitech G Pro RGB Mechanical Gaming Keyboard",  DetectLogitechKeyboardGPro, LOGITECH_VID, LOGITECH_GPRO_KEYBOARD_1_PID,         1, 0xFF43);
+REGISTER_DETECTOR        ("Logitech G110 Gaming Keyboard",                  DetectLogitechKeyboardG110);
 
 REGISTER_HID_DETECTOR_IPU("Logitech G915 Wireless RGB Mechanical Gaming Keyboard",              DetectLogitechKeyboardG915,      LOGITECH_VID, LOGITECH_G915_RECEIVER_PID,      2, 0xFF00, 2);
 REGISTER_HID_DETECTOR_IPU("Logitech G915 Wireless RGB Mechanical Gaming Keyboard",              DetectLogitechKeyboardG915,      LOGITECH_VID, LOGITECH_G915_RECEIVER_2_PID,    2, 0xFF00, 2);
