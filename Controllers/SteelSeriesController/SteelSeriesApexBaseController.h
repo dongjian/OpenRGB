@@ -46,7 +46,7 @@ public:
     | keyboards throughout the product stack.  |
     \*----------------------------------------*/
 
-    std::string GetSerialString()
+    virtual std::string GetSerialString()
     {
         std::string return_string = "";
         if(proto_type == APEX)
@@ -75,9 +75,8 @@ public:
          return(return_string);
     }
 
-    std::string GetVersionString()
+    virtual std::string GetVersionString()
     {
-
         std::string return_string = "Unsupported protocol";
 
         if(proto_type == APEX)
@@ -151,6 +150,7 @@ public:
                 }
             }
         }
+
         return(return_string);
     }
 
