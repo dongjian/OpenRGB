@@ -13,7 +13,10 @@
 #include "RGBController_SapphireNitroGlowV1.h"
 #include "RGBController_SapphireNitroGlowV3.h"
 #include "i2c_smbus.h"
+#include "i2c_amd_gpu.h"
 #include "pci_ids.h"
+
+#include <cstring>
 
 /*-----------------------------------------------------*\
 | I2C Addresses for Sapphire Nitro Glow RGB             |
@@ -33,21 +36,13 @@ enum
 *                                                                                          *
 \******************************************************************************************/
 
+
 bool TestForSapphireGPUController(i2c_smbus_interface* bus, unsigned char address)
 {
-    bool pass = false;
-    int res;
+    if (bus->pci_vendor == AMD_GPU_VEN && !is_amd_gpu_i2c_bus(bus)) return false;
 
     //Read a byte to test for presence
-    res = bus->i2c_smbus_read_byte(address);
-
-    if (res >= 0)
-    {
-        pass = true;
-    }
-
-    return(pass);
-
+    return bus->i2c_smbus_read_byte(address) >= 0;
 }   /* TestForSapphireGPUController() */
 
 /******************************************************************************************\

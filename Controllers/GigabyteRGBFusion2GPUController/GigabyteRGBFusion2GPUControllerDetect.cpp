@@ -13,6 +13,7 @@
 #include "LogManager.h"
 #include "RGBController_GigabyteRGBFusion2GPU.h"
 #include "i2c_smbus.h"
+#include "i2c_amd_gpu.h"
 #include "pci_ids.h"
 
 #define GIGABYTEGPU_CONTROLLER_NAME2    "Gigabyte RGB Fusion2 GPU"
@@ -28,6 +29,8 @@
 
 bool TestForGigabyteRGBFusion2GPUController(i2c_smbus_interface* bus, unsigned char address)
 {
+    if (bus->pci_vendor == AMD_GPU_VEN && !is_amd_gpu_i2c_bus(bus)) return false;
+
     bool pass = false;
     int res, pktsz;
     const int read_sz = 4;
